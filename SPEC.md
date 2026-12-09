@@ -42,39 +42,40 @@ The first-run screen and the settings screen offer two ways to get an account:
 
 There is no open sign-up: an account can only be made with a code the server admin gave to that person.
 
-**Admin, on the VPS:** `invite.py add "Alice"` prints a single-use invite code once (10 lowercase letters, same form as the device activation code) and stores only its hash with the name. `invite.py list | revoke | reopen` work like `devices.py`. The admin hands the code to the user in person or in a private message.
+**Admin, on the VPS:** `devices.py invite "Alice"` makes the account's user name (8 hex digits) and prints an invite code once, in the form `3fa9c01b-hjkmnpqrst`: the user name, a dash, and a secret of 10 lowercase letters (the same form as a device activation code). Only a hash of the secret is stored, with the name. `devices.py list | revoke | reopen` work on the user name, as for a Pi. The admin hands the code to the user in person or in a private message.
 
 **Screen fields**
 
 | Field | Rule |
 |---|---|
-| Invite code | 10 letters, checked in the app before sending; no spaces, case ignored |
-| Display name | prefilled from the invite's name when the server has one; the user may change it |
+| Invite code | the whole code, `8 hex digits - 10 letters`, checked in the app before sending; spaces ignored, case ignored |
+
+The display name is the one the admin typed with `invite`; the app shows it in the reply and the peer list shows it. (Letting the user change it is an open question, section 12.)
 
 The server address is fixed to `in-media.duckdns.org` on this path (an advanced link lets a tester change it).
 
 **Flow**
 
 ```text
-app: makes an install id (random, kept in Keychain/Keystore, never shown)
-app ──HTTPS POST /enrol {install_id, code, display_name}──▶ server
-server: checks the code, picks a user name, makes random passwords,
+app: splits the invite code into serial and code
+app ──HTTPS POST /enrol {serial, code}──▶ server
+server: checks the code, makes random passwords,
         creates the SIP account (kamctl) and the peer-list login
-app ◀── {username, sip_password, list_user, list_password, display_name, domain}
+app ◀── {name, sip_username, sip_password, list_user, list_password}
 app: stores them, registers; once registered (200 OK):
-app ──HTTPS POST /confirm {install_id, sip_password}──▶ server: the code is spent
+app ──HTTPS POST /confirm {serial, sip_password}──▶ server: the code is spent
 ```
 
-- The server picks the user name (lower case, unique, derived from the display name plus a short suffix). The user never types a user name or password.
-- The install id plays the role of the device serial in `softphone/ENROLLMENT.md`: the first use of a code binds it to that install id; another install id with the same code is refused.
-- If the reply is lost, the same install id and code may be sent again until the app confirms, for at most 24 hours from the first use; each time new passwords replace the old ones. A code never used does not expire.
+- The server made the user name when the admin ran `invite`. The user never types a user name or password. This is the Pi enrolment (`softphone/ENROLLMENT.md`) unchanged on the wire: the invite's first part is the serial.
+- There is no install id: the code is single-use and dies at `/confirm`, so binding it to a phone adds nothing the code does not already give.
+- If the reply is lost, the same serial and code may be sent again until the app confirms, for at most 24 hours from the first use; each time new passwords replace the old ones. A code never used does not expire.
 - The app repeats `/confirm` until the server answers. Retries wait 5 s, doubling to 5 min.
 - Errors shown: code wrong or already used (the same text for both, so codes cannot be probed), too many tries (wait and retry), no network, server error. The code is kept in memory only, never on disk or in logs.
 - Requests are limited per source address; after 5 wrong codes that address waits before trying again. HTTPS only; the app verifies the certificate.
 
-**Revoking:** `invite.py revoke` deletes the account and its registration and the peer-list login. At its next registration the app gets `401`/`403`, shows "Account removed, enter a new invite code" and clears the saved login. With no network or no answer it keeps the login and retries.
+**Revoking:** `devices.py revoke` deletes the account and its registration and the peer-list login. At its next registration the app gets `401`/`403`, shows "Account removed, enter a new invite code" and clears the saved login. With no network or no answer it keeps the login and retries.
 
-**Reinstall or new phone:** the install id is gone, so the admin runs `invite.py reopen`, which removes the old account and prints a new code.
+**Reinstall or new phone:** the saved login is gone, so the admin runs `devices.py reopen`, which removes the old account and prints a new activation code (give the user `SERIAL-CODE`).
 
 The peer list login comes with the account, so on this path the peer-list fields below are filled automatically and hidden.
 
@@ -180,7 +181,7 @@ soft-phone/
 
 ## 10. Acceptance checks
 
-0. Invite code: a valid code creates an account and the icon turns green; the same code from a second install is refused with the same text as a wrong code; after `invite.py revoke` the app shows "Account removed" at its next registration.
+0. Invite code: a valid code creates an account and the icon turns green; the same code used again after that is refused with the same text as a wrong code; after `devices.py revoke` the app shows "Account removed" at its next registration.
 1. Wrong password: icon turns red with "wrong user or password"; no retry storm.
 2. Correct login: icon goes amber then green; `sudo kamctl ul show` on the VPS lists the user; the user appears in another phone's list within about 20 s.
 3. Switch off: the user disappears from `kamctl ul show` at once.
@@ -192,7 +193,7 @@ soft-phone/
 
 ## 11. Build order (one task each)
 
-1. Server: invite codes. Extend `server/enrol` so a code is not tied to a serial and the first use binds an install id; add `invite.py`; tests as for `devices.py`. Install on the VPS and check with `curl`.
+1. Server: invite codes. Done in `server/enrol`: `devices.py invite NAME`, tests. Still to do: install it on the VPS and check with `curl`.
 2. Android: project, settings screen with fields and Keychain-style storage, no networking.
 3. Android: register, status icon.
 4. Android: create account with an invite code (3a).
@@ -205,7 +206,7 @@ Android goes first only because it needs no push work for the same result; swap 
 
 ## 12. Open questions
 
-1. Should a code carry the display name (admin types it) or may the user choose it? The spec lets the user change a prefilled name.
+1. May the user change the display name the admin typed? It needs a small `/enrol` change (a `display_name` field, checked and unique); v1 leaves the admin's name.
 2. Is Opus wanted now? It needs a check of the rtpengine build on the VPS.
 3. Do the apps need to reach the Pi/Cisco phones in the same peer list? (They already appear in it.)
 4. Is a native Java or Linphone stack preferred over PJSIP?
