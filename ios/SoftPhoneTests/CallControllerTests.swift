@@ -1,4 +1,5 @@
 import XCTest
+import AVFoundation
 @testable import SoftPhone
 
 final class FakeAudio: CallAudio {
@@ -6,11 +7,13 @@ final class FakeAudio: CallAudio {
     var canMute = true
     var mutedTo: [Bool] = []
     var speakerTo: [Bool] = []
+    var ringbackTo: [Bool] = []
     init(granted: Bool = true) { self.granted = granted }
     func begin() async -> Bool { granted }
     func end() {}
     func setMuted(_ muted: Bool) { mutedTo.append(muted) }
     func setSpeaker(_ on: Bool) { speakerTo.append(on) }
+    func setRingback(_ on: Bool) { ringbackTo.append(on) }
 }
 
 @MainActor
@@ -230,5 +233,43 @@ final class MuteAndSpeakerTests: XCTestCase {
         engine.callListener?(.ended("peer hung up")); await settle()
         XCTAssertFalse(c.muted); XCTAssertFalse(c.speaker)
         XCTAssertEqual(audio.mutedTo.last, false)  // the system microphone mute is released too
+    }
+}
+
+@MainActor
+final class RingbackTests: XCTestCase {
+    private let bob = Peer(address: "sip:bob@h:5080", user: "bob", name: "Bob")
+
+    private func settle() async { for _ in 0..<5 { await Task.yield() }; try? await Task.sleep(nanoseconds: 20_000_000) }
+
+    func testToneIsPlayedWhileItRingsAndStopsAtTheAnswer() async {
+        let engine = FakeEngine(), audio = FakeAudio()
+        let c = CallController(engine: engine, audio: audio)
+        c.call(bob); await settle()
+        XCTAssertEqual(audio.ringbackTo, [])              // calling: nothing yet
+        engine.callListener?(.ringing); await settle()
+        XCTAssertEqual(audio.ringbackTo, [true])
+        engine.callListener?(.connected); await settle()
+        XCTAssertEqual(audio.ringbackTo, [true, false])
+    }
+
+    func testToneStopsWhenTheCallFailsOrIsCancelled() async {
+        let engine = FakeEngine(), audio = FakeAudio()
+        let c = CallController(engine: engine, audio: audio)
+        c.call(bob); await settle()
+        engine.callListener?(.ringing); await settle()
+        engine.callListener?(.ended("486 Busy Here")); await settle()
+        XCTAssertEqual(audio.ringbackTo, [true, false])
+    }
+
+    func testTheToneFile() {
+        let wav = Ringback.wav()
+        XCTAssertEqual(String(decoding: wav.prefix(4), as: UTF8.self), "RIFF")
+        XCTAssertEqual(wav.count, 44 + 8000 * 5 * 2)      // 1 s on, 4 s off, 16-bit mono
+        XCTAssertNotNil(try? AVAudioPlayer(data: wav))
+        // the second part is silence, the first has sound
+        let pcm = wav.dropFirst(44)
+        XCTAssertTrue(pcm.prefix(16000).contains { $0 != 0 })
+        XCTAssertTrue(pcm.dropFirst(16000).allSatisfy { $0 == 0 })
     }
 }

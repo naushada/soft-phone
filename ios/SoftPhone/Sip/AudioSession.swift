@@ -2,6 +2,10 @@ import AVFoundation
 
 /// The microphone permission and the `playAndRecord` / `voiceChat` audio session (SPEC.md section 6).
 struct SystemCallAudio: CallAudio {
+    private let ringback = RingbackPlayer()
+
+    func setRingback(_ on: Bool) { on ? ringback.start() : ringback.stop() }
+
     func begin() async -> Bool {
         let granted: Bool = await withCheckedContinuation { continuation in
             if #available(iOS 17, *) {
@@ -18,6 +22,8 @@ struct SystemCallAudio: CallAudio {
         } catch {
             return false
         }
+        // iOS keeps its own microphone mute across apps; a call starts with the microphone live
+        if #available(iOS 17, *) { try? AVAudioApplication.shared.setInputMuted(false) }
         return true
     }
 
@@ -34,6 +40,7 @@ struct SystemCallAudio: CallAudio {
     }
 
     func end() {
+        ringback.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }

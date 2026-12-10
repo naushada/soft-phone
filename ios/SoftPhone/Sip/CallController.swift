@@ -47,11 +47,18 @@ protocol CallAudio {
     func setMuted(_ muted: Bool)
     /// Loudspeaker instead of the earpiece.
     func setSpeaker(_ on: Bool)
+    /// The ringback tone, while the other phone rings.
+    func setRingback(_ on: Bool)
 }
 
 @MainActor
 final class CallController: ObservableObject {
-    @Published private(set) var state = CallState.idle
+    @Published private(set) var state = CallState.idle {
+        didSet {
+            if case .ringing = state { audio.setRingback(true) }
+            else if case .ringing = oldValue { audio.setRingback(false) }
+        }
+    }
     @Published private(set) var muted = false
     @Published private(set) var speaker = false
 

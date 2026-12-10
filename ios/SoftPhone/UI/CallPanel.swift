@@ -12,7 +12,8 @@ struct CallPanel: View {
                 if case .connected = call.state {
                     HStack(spacing: 12) {
                         if call.canMute {
-                            toggle("Mute", on: call.muted, icon: "mic.slash.fill") { call.toggleMute() }
+                            toggle(call.muted ? "Unmute" : "Mute", on: call.muted,
+                                   icon: call.muted ? "mic.slash.fill" : "mic.fill") { call.toggleMute() }
                         }
                         toggle("Speaker", on: call.speaker, icon: "speaker.wave.3.fill") { call.toggleSpeaker() }
                     }

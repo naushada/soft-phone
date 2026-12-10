@@ -32,6 +32,7 @@ enum DemoMode {
         var canMute: Bool { true }
         func setMuted(_ muted: Bool) {}
         func setSpeaker(_ on: Bool) {}
+        func setRingback(_ on: Bool) {}
     }
 
     struct Fetcher: PeerFetching {
