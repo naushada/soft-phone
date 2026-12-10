@@ -19,7 +19,10 @@ final class PeerListModel: ObservableObject {
 
     static func fetcher(_ s: AccountSettings) -> PeerFetching? {
         guard let url = URL(string: s.peerListUrl), url.scheme == "https" else { return nil }
-        return URLSessionPeerFetcher(url: url, user: s.peerListUser, password: s.peerListPassword)
+        // the SIP login unless a login of its own is given for the list
+        let own = !s.peerListUser.isEmpty
+        return URLSessionPeerFetcher(url: url, user: own ? s.peerListUser : s.username,
+                                     password: own ? s.peerListPassword : s.password)
     }
 
     func refresh(_ settings: AccountSettings) async {
@@ -35,7 +38,7 @@ final class PeerListModel: ObservableObject {
             if Task.isCancelled { return }
             // an account made by hand has no list login until one is typed in
             if failure == .badLogin && settings.peerListUser.isEmpty {
-                error = "Enter the peer list login in Settings > Advanced"
+                error = "The server refused your login for the list. Is its address right? (Settings > Advanced)"
             } else {
                 error = failure.text
             }

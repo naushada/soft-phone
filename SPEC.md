@@ -100,8 +100,8 @@ The settings screen has one switch, **Register to server**, and the fields below
 | Transport | `UDP` | `UDP`, `TCP`; `TLS` disabled until the server has it |
 | Auth username | the username | only when it differs from the username |
 | Registration expiry (s) | `300` | 60-3600; the app re-registers at half of it |
-| Peer list URL | `https://in-media.duckdns.org/peers.txt` | https only |
-| Peer list user / password | none | HTTP basic login of the peer list; an account without one sees an empty list and an error line |
+| Peer list URL | `https://in-media.duckdns.org/device/peers.txt` | https only. This address takes the account's own SIP user name and password, so there is no second login (the server check is `server/enrol/sip_logins.py`) |
+| Peer list user / password | empty: the SIP login is used | Only for a list address with a login of its own (for example the shared `/peers.txt`); a refused login shows an error line, not an empty list |
 | Register at app start | on | remembers the switch |
 
 Validation shows beside the field, before the switch can turn on. The settings are saved when the user leaves the screen.

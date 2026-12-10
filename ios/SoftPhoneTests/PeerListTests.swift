@@ -56,10 +56,20 @@ final class PeerListModelTests: XCTestCase {
     func testRefusedWithoutALoginAsksForOne() async {
         let model = PeerListModel { _ in FakeFetcher(result: .failure(.badLogin)) }
         await model.refresh(settings)   // no peer list user
-        XCTAssertEqual(model.error, "Enter the peer list login in Settings > Advanced")
+        XCTAssertEqual(model.error, "The server refused your login for the list. Is its address right? (Settings > Advanced)")
         var s = settings; s.peerListUser = "list"; s.peerListPassword = "wrong"
         await model.refresh(s)
         XCTAssertEqual(model.error, PeerError.badLogin.text)
+    }
+
+    func testTheSipLoginIsUsedUnlessTheListHasItsOwn() throws {
+        var s = settings; s.username = "alice"; s.password = "pw"
+        let sip = try XCTUnwrap(PeerListModel.fetcher(s) as? URLSessionPeerFetcher)
+        XCTAssertEqual(sip.user, "alice"); XCTAssertEqual(sip.password, "pw")
+        XCTAssertTrue(sip.url.path.hasSuffix("/device/peers.txt"))
+        s.peerListUser = "list"; s.peerListPassword = "other"
+        let own = try XCTUnwrap(PeerListModel.fetcher(s) as? URLSessionPeerFetcher)
+        XCTAssertEqual(own.user, "list"); XCTAssertEqual(own.password, "other")
     }
 
     func testOnlyHttpsAddressesAreFetched() {

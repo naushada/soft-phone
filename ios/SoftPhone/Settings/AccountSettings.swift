@@ -14,7 +14,9 @@ struct AccountSettings: Equatable, Codable {
     var transport = Transport.udp
     var authUsername = ""
     var expirySeconds = "300"
-    var peerListUrl = "https://\(defaultServer)/peers.txt"
+    // /device/peers.txt takes a SIP login, so no second password: the peer list user and
+    // password below are only for a list with a login of its own
+    var peerListUrl = "https://\(defaultServer)/device/peers.txt"
     var peerListUser = ""
     var peerListPassword = ""
     var registerAtStart = true

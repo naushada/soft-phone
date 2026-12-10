@@ -214,6 +214,23 @@ What it took, in order. Team ids, device ids and passwords are not written here.
 Lesson: a simulator shares the Mac's network setup, so DNS, firewalls and the local network
 are only really tested on a phone.
 
+## 11. Peer list without a second password
+
+On the phone the list was empty because the server protects it with a login of its own that the
+hand-made test account does not have. Two changes:
+
+- Server (stun repo, `server/enrol/sip_logins.py`): `/auth/list` accepts any SIP account's
+  user name and password besides a device's own list login. It compares `md5(user:domain:password)`
+  with the `ha1` from `kamctl db show subscriber` (cached 30 s), with the same limits per address.
+  Tests with stand-in tables; to be tried against the real Kamailio (README, "Peer list with the
+  SIP login"). It needs the new files on the VPS and a restart of `softphone-enrol`.
+- App: the list address defaults to `/device/peers.txt` and the fetch uses the SIP login. The two
+  "Peer list" fields stay in Advanced, for a list with a login of its own (the shared
+  `/peers.txt` works that way and is what to use until the VPS has the new check).
+- A refused list now says so instead of showing an empty list.
+
+Also on the phone: the password fields got Show/Hide and a Done button above the keyboard.
+
 ## Next
 
 A call with real audio between the iPhone and another phone, then the invite-code enrolment.
