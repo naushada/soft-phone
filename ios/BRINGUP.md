@@ -158,6 +158,19 @@ The screenshots below were taken this way (names and server are made up).
 Seeing the screens found one fault: a filled field in Settings showed only its value with no
 label, so the labels now sit above the fields.
 
+## 9. Mute and speaker
+
+The client has no mute command, and changing the shared C++ was not needed:
+
+- Speaker: `AVAudioSession.overrideOutputAudioPort(.speaker)` (back to the earpiece with `.none`).
+- Mute: `AVAudioApplication.setInputMuted`, which silences the microphone for the whole app, so
+  the client sends silence. It needs iOS 17; on iOS 16 the Mute button is hidden (`canMute`).
+- Both buttons show only while a call is connected. `CallController` resets them when the call
+  ends, so the next call starts unmuted on the earpiece and the system mute is released.
+- Tests use a fake audio object (the toggles, only-while-connected, reset at the end). Whether
+  the far side really hears silence needs a real call on a device.
+
 ## Next
 
-Mute and speaker, then a build for a real device and the invite-code enrolment.
+A build for a real device (signing, `iphoneos` library), a call with real audio, and the
+invite-code enrolment.

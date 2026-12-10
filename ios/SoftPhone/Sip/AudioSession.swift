@@ -21,6 +21,18 @@ struct SystemCallAudio: CallAudio {
         return true
     }
 
+    var canMute: Bool {
+        if #available(iOS 17, *) { return true } else { return false }
+    }
+
+    func setMuted(_ muted: Bool) {
+        if #available(iOS 17, *) { try? AVAudioApplication.shared.setInputMuted(muted) }
+    }
+
+    func setSpeaker(_ on: Bool) {
+        try? AVAudioSession.sharedInstance().overrideOutputAudioPort(on ? .speaker : .none)
+    }
+
     func end() {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }

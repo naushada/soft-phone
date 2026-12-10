@@ -42,11 +42,18 @@ enum CallState: Equatable {
 protocol CallAudio {
     func begin() async -> Bool
     func end()
+    /// Whether this system can mute the microphone from the app (iOS 17 and later).
+    var canMute: Bool { get }
+    func setMuted(_ muted: Bool)
+    /// Loudspeaker instead of the earpiece.
+    func setSpeaker(_ on: Bool)
 }
 
 @MainActor
 final class CallController: ObservableObject {
     @Published private(set) var state = CallState.idle
+    @Published private(set) var muted = false
+    @Published private(set) var speaker = false
 
     private let engine: SipEngine
     private let audio: CallAudio
@@ -115,11 +122,28 @@ final class CallController: ObservableObject {
         if waitingForAudio { finish(.idle) }  // nothing was sent yet; the task above sees the change
     }
 
+    var canMute: Bool { audio.canMute }
+
+    func toggleMute() {
+        guard case .connected = state else { return }
+        muted.toggle()
+        audio.setMuted(muted)
+    }
+
+    func toggleSpeaker() {
+        guard case .connected = state else { return }
+        speaker.toggle()
+        audio.setSpeaker(speaker)
+    }
+
     func dismiss() {
         if case .failed = state { state = .idle }
     }
 
     private func finish(_ next: CallState) {
+        if muted { audio.setMuted(false) }
+        muted = false
+        speaker = false
         audio.end()
         state = next
     }

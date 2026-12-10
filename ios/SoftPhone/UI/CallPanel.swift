@@ -9,6 +9,14 @@ struct CallPanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(peer.name).font(.headline)
                 status
+                if case .connected = call.state {
+                    HStack(spacing: 12) {
+                        if call.canMute {
+                            toggle("Mute", on: call.muted, icon: "mic.slash.fill") { call.toggleMute() }
+                        }
+                        toggle("Speaker", on: call.speaker, icon: "speaker.wave.3.fill") { call.toggleSpeaker() }
+                    }
+                }
                 if case .failed = call.state {
                     Button("Dismiss") { call.dismiss() }.buttonStyle(.bordered)
                 } else {
@@ -24,6 +32,16 @@ struct CallPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
         }
+    }
+
+    private func toggle(_ title: String, on: Bool, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(on ? .blue : Color(.systemGray3))
+        .foregroundStyle(on ? .white : .primary)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     @ViewBuilder private var status: some View {

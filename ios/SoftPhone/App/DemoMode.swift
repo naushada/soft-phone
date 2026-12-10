@@ -29,6 +29,9 @@ enum DemoMode {
     struct Audio: CallAudio {
         func begin() async -> Bool { true }
         func end() {}
+        var canMute: Bool { true }
+        func setMuted(_ muted: Bool) {}
+        func setSpeaker(_ on: Bool) {}
     }
 
     struct Fetcher: PeerFetching {

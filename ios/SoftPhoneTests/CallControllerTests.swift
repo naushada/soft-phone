@@ -1,10 +1,16 @@
 import XCTest
 @testable import SoftPhone
 
-struct FakeAudio: CallAudio {
+final class FakeAudio: CallAudio {
     var granted = true
+    var canMute = true
+    var mutedTo: [Bool] = []
+    var speakerTo: [Bool] = []
+    init(granted: Bool = true) { self.granted = granted }
     func begin() async -> Bool { granted }
     func end() {}
+    func setMuted(_ muted: Bool) { mutedTo.append(muted) }
+    func setSpeaker(_ on: Bool) { speakerTo.append(on) }
 }
 
 @MainActor
@@ -183,5 +189,46 @@ final class IncomingCallTests: XCTestCase {
         await ring(engine)
         c.disconnect()
         XCTAssertEqual(engine.declines, 1)
+    }
+}
+
+@MainActor
+final class MuteAndSpeakerTests: XCTestCase {
+    private let bob = Peer(address: "sip:bob@h:5080", user: "bob", name: "Bob")
+
+    private func settle() async { for _ in 0..<5 { await Task.yield() }; try? await Task.sleep(nanoseconds: 20_000_000) }
+
+    private func connected() async -> (FakeEngine, FakeAudio, CallController) {
+        let engine = FakeEngine(), audio = FakeAudio()
+        let c = CallController(engine: engine, audio: audio)
+        c.call(bob); await settle()
+        engine.callListener?(.connected); await settle()
+        return (engine, audio, c)
+    }
+
+    func testToggles() async {
+        let (_, audio, c) = await connected()
+        c.toggleMute(); c.toggleSpeaker()
+        XCTAssertTrue(c.muted); XCTAssertTrue(c.speaker)
+        c.toggleMute()
+        XCTAssertFalse(c.muted)
+        XCTAssertEqual(audio.mutedTo, [true, false])
+        XCTAssertEqual(audio.speakerTo, [true])
+    }
+
+    func testOnlyDuringAConnectedCall() async {
+        let engine = FakeEngine(), audio = FakeAudio()
+        let c = CallController(engine: engine, audio: audio)
+        c.toggleMute(); c.toggleSpeaker()
+        XCTAssertFalse(c.muted); XCTAssertFalse(c.speaker)
+        XCTAssertTrue(audio.mutedTo.isEmpty)
+    }
+
+    func testTheNextCallStartsUnmutedOnTheEarpiece() async {
+        let (engine, audio, c) = await connected()
+        c.toggleMute(); c.toggleSpeaker()
+        engine.callListener?(.ended("peer hung up")); await settle()
+        XCTAssertFalse(c.muted); XCTAssertFalse(c.speaker)
+        XCTAssertEqual(audio.mutedTo.last, false)  // the system microphone mute is released too
     }
 }
