@@ -1,0 +1,3 @@
+#!/bin/sh
+# Everything is linked statically into one program, so ask for the private libraries too.
+exec /usr/bin/pkg-config --static "$@"
