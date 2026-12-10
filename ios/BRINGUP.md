@@ -115,8 +115,49 @@ error line when a fetch fails. Only https addresses are fetched.
   that is fine.
 - Not covered yet: audio over a real call on a device (the simulator test hangs up on ring).
 
+## 7. Incoming calls
+
+- `INCOMING <uri> [name]` is parsed (the name may hold spaces; it is shown as text only).
+  `answer()` and `decline()` send `ANSWER` and `DECLINE`.
+- `CallController` has two more states: incoming (rings until answered or declined) and
+  answering (Answer pressed, waiting for the microphone). Answer asks for the microphone first;
+  without it the call is declined and the user is told. Disconnect while it rings declines.
+  If the caller gives up (`caller cancelled`, `not answered`) the panel shows "Missed call"
+  until dismissed. A second incoming call during a call never reaches the app (the client
+  answers 486).
+- UI: `IncomingCallView`, a full-screen cover with the caller's name, Decline and Answer.
+- Only while the app is open: a suspended iPhone would need push (PushKit and CallKit and a
+  gateway next to Kamailio), out of scope for v1.
+
+## 8. Looking at the screens
+
+`DemoMode` (debug builds only, compiled out of release) runs the app against a pretend server
+with made-up people, so a screen can be looked at, or photographed, with no network and no
+account. Launch with `-demo <scene>`; scenes: `main`, `settings`, `calling`, `connected`,
+`busy`, `incoming`, `missed`.
+
+```sh
+xcodebuild -project SoftPhone.xcodeproj -scheme SoftPhone -destination 'platform=iOS Simulator,name=iPhone 17' \
+    -derivedDataPath build build
+xcrun simctl boot "iPhone 17"
+xcrun simctl install "iPhone 17" build/Build/Products/Debug-iphonesimulator/SoftPhone.app
+xcrun simctl launch "iPhone 17" org.inmedia.softphone -demo incoming
+xcrun simctl io "iPhone 17" screenshot incoming.png
+```
+
+The screenshots below were taken this way (names and server are made up).
+
+| Registered, list | Settings | Calling |
+|---|---|---|
+| ![main](docs/screens/main.png) | ![settings](docs/screens/settings.png) | ![calling](docs/screens/calling.png) |
+
+| Connected | Busy | Incoming | Missed |
+|---|---|---|---|
+| ![connected](docs/screens/connected.png) | ![busy](docs/screens/busy.png) | ![incoming](docs/screens/incoming.png) | ![missed](docs/screens/missed.png) |
+
+Seeing the screens found one fault: a filled field in Settings showed only its value with no
+label, so the labels now sit above the fields.
+
 ## Next
 
-Incoming calls (`INCOMING`, `ANSWER`, `DECLINE`, answer panel; incoming calls to a suspended
-iPhone need push, out of scope for v1), mute and speaker, then a build for a real device and
-the invite-code enrolment.
+Mute and speaker, then a build for a real device and the invite-code enrolment.

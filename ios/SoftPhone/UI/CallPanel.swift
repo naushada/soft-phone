@@ -31,6 +31,8 @@ struct CallPanel: View {
         case .calling: Text("Calling...")
         case .ringing: Text("Ringing...")
         case .ending: Text("Ending...")
+        case .incoming: Text("Incoming call")
+        case .answering: Text("Answering...")
         case .connected(_, let since):
             TimelineView(.periodic(from: since, by: 1)) { context in
                 let seconds = max(0, Int(context.date.timeIntervalSince(since)))

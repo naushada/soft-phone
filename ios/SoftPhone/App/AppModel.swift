@@ -6,7 +6,7 @@ import Network
 final class AppModel: ObservableObject {
     let controller: RegistrationController
     let settings: SettingsModel
-    let peers = PeerListModel()
+    let peers: PeerListModel
     let call: CallController
     private let monitor = NWPathMonitor()
     private let network = NetworkState()
@@ -14,16 +14,49 @@ final class AppModel: ObservableObject {
     init() {
         // a write to a client that has stopped must fail, not kill the app
         signal(SIGPIPE, SIG_IGN)
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+
+        let engine: SipEngine
+        let store: SettingsStore
+        let audio: CallAudio
+        var peerModel = PeerListModel()
         let network = self.network
-        let engine = LibraryEngine(directory: support.appendingPathComponent("SoftPhone"), networkUp: { network.up })
+        #if DEBUG
+        var demoScene: String?
+        if let scene = DemoMode.scene {
+            demoScene = scene
+            engine = DemoMode.Engine(scene: scene)
+            store = DemoMode.Store()
+            audio = DemoMode.Audio()
+            peerModel = PeerListModel { _ in DemoMode.Fetcher() }
+        } else {
+            (engine, store, audio) = AppModel.realParts(network)
+        }
+        #else
+        (engine, store, audio) = AppModel.realParts(network)
+        #endif
+
         let controller = RegistrationController(engine: engine)
         self.controller = controller
-        call = CallController(engine: engine, audio: SystemCallAudio())
-        settings = SettingsModel(store: KeychainSettingsStore(), onApply: { controller.apply($0) })
+        peers = peerModel
+        call = CallController(engine: engine, audio: audio)
+        settings = SettingsModel(store: store, onApply: { controller.apply($0) })
         monitor.pathUpdateHandler = { path in network.up = path.status == .satisfied }
         monitor.start(queue: DispatchQueue(label: "softphone.network"))
         controller.apply(settings.settings)  // register at app start, if that is wanted
+
+        #if DEBUG
+        if let scene = demoScene, ["calling", "connected", "busy"].contains(scene) {
+            let first = Peer(address: "sip:bob@demo.example:5080", user: "bob", name: "Bob")
+            let call = self.call
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { call.call(first) }
+        }
+        #endif
+    }
+
+    private static func realParts(_ network: NetworkState) -> (SipEngine, SettingsStore, CallAudio) {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let engine = LibraryEngine(directory: support.appendingPathComponent("SoftPhone"), networkUp: { network.up })
+        return (engine, KeychainSettingsStore(), SystemCallAudio())
     }
 }
 

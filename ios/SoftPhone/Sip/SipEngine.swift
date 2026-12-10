@@ -14,6 +14,8 @@ struct EngineEvent: Equatable {
 /// What happens to the call in progress.
 enum CallEvent: Equatable {
     case ringing
+    /// Someone is calling; it rings until `answer()` or `decline()`.
+    case incoming(uri: String, name: String)
     case connected
     /// The call is over; the text says why ("486 Busy Here", "hung up", "peer hung up", ...).
     case ended(String)
@@ -35,4 +37,8 @@ protocol SipEngine: AnyObject {
     func call(_ address: String)
     /// Ends or cancels the call in progress.
     func hangup()
+    /// Answers the incoming call that is ringing.
+    func answer()
+    /// Refuses the incoming call that is ringing.
+    func decline()
 }

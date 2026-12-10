@@ -37,6 +37,7 @@ struct SettingsView: View {
     private func text(_ label: String, _ value: String, _ field: Field?, keyboard: UIKeyboardType = .default,
                       change: @escaping (inout AccountSettings, String) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
             TextField(label, text: Binding(get: { value }, set: { t in model.edit(field) { change(&$0, t) } }))
                 .keyboardType(keyboard)
                 .textInputAutocapitalization(.never)
@@ -48,6 +49,7 @@ struct SettingsView: View {
     private func secret(_ label: String, _ value: String, _ field: Field?,
                         change: @escaping (inout AccountSettings, String) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
             SecureField(label, text: Binding(get: { value }, set: { t in model.edit(field) { change(&$0, t) } }))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()

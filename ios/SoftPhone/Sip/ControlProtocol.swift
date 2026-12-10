@@ -9,6 +9,7 @@ enum ControlProtocol {
         case registerFailed(code: Int)
         case error(String)
         case ringing
+        case incoming(uri: String, name: String)
         case connected
         case ended(String)
         /// Call events and anything else: not used by the registration screen.
@@ -26,6 +27,10 @@ enum ControlProtocol {
         case "REGISTER_FAILED": return .registerFailed(code: Int(rest.trimmingCharacters(in: .whitespaces)) ?? 0)
         case "ERROR": return .error(rest)
         case "RINGING": return .ringing
+        case "INCOMING":
+            let parts = rest.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            guard let uri = parts.first else { return .other }
+            return .incoming(uri: String(uri), name: parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : "")
         case "CONNECTED": return .connected
         case "ENDED": return .ended(rest)
         default: return .other
@@ -37,6 +42,8 @@ enum ControlProtocol {
 
     static let quit = "QUIT\n"
     static let hangup = "HANGUP\n"
+    static let answer = "ANSWER\n"
+    static let decline = "DECLINE\n"
 
     /// nil when the address could not be sent as one line (the client refuses spaces and control bytes).
     static func call(_ address: String) -> String? {

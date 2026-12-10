@@ -8,7 +8,8 @@ final class ProtocolAndConfigTests: XCTestCase {
         XCTAssertEqual(ControlProtocol.parse("REGISTER_FAILED 401"), .registerFailed(code: 401))
         XCTAssertEqual(ControlProtocol.parse("REGISTER_FAILED"), .registerFailed(code: 0))
         XCTAssertEqual(ControlProtocol.parse("ERROR bad thing"), .error("bad thing"))
-        XCTAssertEqual(ControlProtocol.parse("INCOMING sip:bob@x"), .other)
+        XCTAssertEqual(ControlProtocol.parse("INCOMING sip:bob@x"), .incoming(uri: "sip:bob@x", name: ""))
+        XCTAssertEqual(ControlProtocol.parse("DEVICE secret secret Kitchen"), .other)
         XCTAssertEqual(ControlProtocol.parse(""), .other)
     }
 

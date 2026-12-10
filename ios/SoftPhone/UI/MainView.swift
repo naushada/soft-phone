@@ -28,6 +28,14 @@ struct MainView: View {
                 }
             }
             .padding()
+            .fullScreenCover(isPresented: Binding(get: { call.state.ringingIn }, set: { _ in })) {
+                IncomingCallView(call: call)
+            }
+            .onAppear {
+                #if DEBUG
+                if DemoMode.scene == "settings" { showSettings = true }
+                #endif
+            }
             .navigationTitle("Soft Phone")
             .navigationDestination(isPresented: $showSettings) {
                 SettingsView(model: settings).onDisappear { settings.save() }

@@ -6,6 +6,10 @@ final class FakeEngine: SipEngine {
     var callListener: ((CallEvent) -> Void)?
     var calls: [String] = []
     var hangups = 0
+    var answers = 0
+    var declines = 0
+    func answer() { answers += 1 }
+    func decline() { declines += 1 }
     func call(_ address: String) { calls.append(address) }
     func hangup() { hangups += 1 }
     var registered: [AccountSettings] = []

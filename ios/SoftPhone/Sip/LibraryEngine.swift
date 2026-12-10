@@ -118,6 +118,14 @@ final class LibraryEngine: SipEngine {
         queue.async { [self] in current?.send(ControlProtocol.hangup) }
     }
 
+    func answer() {
+        queue.async { [self] in current?.send(ControlProtocol.answer) }
+    }
+
+    func decline() {
+        queue.async { [self] in current?.send(ControlProtocol.decline) }
+    }
+
     func unregister() {
         queue.async { [self] in stopCurrent() }
     }
@@ -172,6 +180,8 @@ final class LibraryEngine: SipEngine {
             if run.takeCallPending() { emitCall(.error(text)) } else { emit(EngineEvent(kind: .error, text: text)) }
         case .ringing:
             if !stopping { emitCall(.ringing) }
+        case .incoming(let uri, let name):
+            if !stopping { emitCall(.incoming(uri: uri, name: name)) }
         case .connected:
             if !stopping { emitCall(.connected) }
         case .ended(let reason):

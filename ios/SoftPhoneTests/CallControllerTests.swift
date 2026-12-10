@@ -105,3 +105,83 @@ final class CallControllerTests: XCTestCase {
         XCTAssertEqual(ControlProtocol.parse("ENDED 486 Busy Here"), .ended("486 Busy Here"))
     }
 }
+
+@MainActor
+final class IncomingCallTests: XCTestCase {
+    private func make(granted: Bool = true) -> (FakeEngine, CallController) {
+        let engine = FakeEngine()
+        return (engine, CallController(engine: engine, audio: FakeAudio(granted: granted)))
+    }
+
+    private func settle() async { for _ in 0..<5 { await Task.yield() }; try? await Task.sleep(nanoseconds: 20_000_000) }
+
+    private func ring(_ engine: FakeEngine) async {
+        engine.callListener?(.incoming(uri: "sip:bob@h:5080", name: "Bob"))
+        await settle()
+    }
+
+    func testParse() {
+        XCTAssertEqual(ControlProtocol.parse("INCOMING sip:bob@h:5080 Bob Smith"), .incoming(uri: "sip:bob@h:5080", name: "Bob Smith"))
+        XCTAssertEqual(ControlProtocol.parse("INCOMING sip:bob@h:5080"), .incoming(uri: "sip:bob@h:5080", name: ""))
+        XCTAssertEqual(ControlProtocol.parse("INCOMING"), .other)
+    }
+
+    func testAnswer() async {
+        let (engine, c) = make()
+        await ring(engine)
+        guard case .incoming(let peer) = c.state else { return XCTFail("\(c.state)") }
+        XCTAssertEqual(peer.name, "Bob"); XCTAssertEqual(peer.user, "bob")
+        XCTAssertTrue(c.state.ringingIn)
+        c.answer(); await settle()
+        XCTAssertEqual(engine.answers, 1)
+        engine.callListener?(.connected); await settle()
+        guard case .connected = c.state else { return XCTFail("\(c.state)") }
+        XCTAssertFalse(c.state.ringingIn)
+        c.disconnect()
+        engine.callListener?(.ended("hung up")); await settle()
+        XCTAssertEqual(c.state, .idle)
+    }
+
+    func testDecline() async {
+        let (engine, c) = make()
+        await ring(engine)
+        c.decline()
+        XCTAssertEqual(engine.declines, 1)
+        engine.callListener?(.ended("declined")); await settle()
+        XCTAssertEqual(c.state, .idle)
+    }
+
+    func testCallerGivesUpIsAMissedCall() async {
+        let (engine, c) = make()
+        await ring(engine)
+        engine.callListener?(.ended("caller cancelled")); await settle()
+        XCTAssertEqual(c.state.peer?.user, "bob")
+        guard case .failed(_, let why) = c.state else { return XCTFail("\(c.state)") }
+        XCTAssertEqual(why, "Missed call")
+        c.dismiss()
+        XCTAssertEqual(c.state, .idle)
+    }
+
+    func testNoMicrophoneDeclines() async {
+        let (engine, c) = make(granted: false)
+        await ring(engine)
+        c.answer(); await settle()
+        XCTAssertEqual(engine.answers, 0)
+        XCTAssertEqual(engine.declines, 1)
+        guard case .failed = c.state else { return XCTFail("\(c.state)") }
+    }
+
+    func testAnIncomingCallDuringACallIsIgnored() async {
+        let (engine, c) = make()
+        c.call(Peer(address: "sip:carol@h", user: "carol", name: "Carol")); await settle()
+        await ring(engine)
+        XCTAssertEqual(c.state.peer?.user, "carol")
+    }
+
+    func testPressingDisconnectWhileRingingDeclines() async {
+        let (engine, c) = make()
+        await ring(engine)
+        c.disconnect()
+        XCTAssertEqual(engine.declines, 1)
+    }
+}

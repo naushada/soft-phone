@@ -57,6 +57,8 @@ final class LiveCallTests: XCTestCase {
             case .ringing: name = "ringing"
             case .connected: name = "connected"
             case .ending: name = "ending"
+            case .incoming: name = "incoming"
+            case .answering: name = "answering"
             case .failed(_, let why): name = "failed: \(why)"
             case .idle: name = "idle"
             }
