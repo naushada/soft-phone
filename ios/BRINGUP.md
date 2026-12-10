@@ -231,6 +231,24 @@ hand-made test account does not have. Two changes:
 
 Also on the phone: the password fields got Show/Hide and a Done button above the keyboard.
 
+## 12. First real calls: what was found
+
+- **Peer list on the phone:** needs a list login until the new server check is installed. The
+  keyboard did not appear for the password field in Settings > Advanced (user name was fine); the
+  phone was given the login at launch with a debug-only hook instead (environment variables of
+  `devicectl process launch`, read in `AppModel`, never logged).
+- **Registration 503 / 408 after a call:** the server answered normally from the Mac (OPTIONS over
+  UDP and TCP); the phone recovered after the app was relaunched. An internet scanner (user agent
+  `pplsip`, fake extensions) was also hitting the SIP port: harmless (every request gets 407) but it
+  fills captures; filter it out of `tcpdump` with `not host <address>`.
+- **No audio from the iPhone:** the media summary in the log (`sent`, `received`, `capture_dry`) showed
+  the iPhone sent a full packet stream; the Mute button was always drawn crossed out and iOS keeps its
+  own microphone mute across apps. The button now shows its state and each call clears the system mute.
+- **No ringback:** the client plays nothing before the answer, so the app plays a 425 Hz tone
+  (1 s on, 4 s off) while the state is "Ringing".
+- **App icon:** a white handset on green, made by `tools/make-icon.swift` (compile with `swiftc`; the
+  interpreter crashed on it) into `ios/SoftPhone/Assets.xcassets`.
+
 ## Next
 
 A call with real audio between the iPhone and another phone, then the invite-code enrolment.

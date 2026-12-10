@@ -28,6 +28,7 @@ targets:
         # the client library is C++ and uses zlib; libresolv reads the phone's DNS servers
         OTHER_LDFLAGS: [-lc++, -lz, -lresolv]
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       # built by ../ios/get-library.sh from the stun repo (library/ios)
       - framework: Frameworks/SipPhone.xcframework
