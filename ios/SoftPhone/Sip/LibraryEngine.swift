@@ -23,6 +23,7 @@ final class LibraryEngine: SipEngine {
     }
 
     private var accountFile: URL { directory.appendingPathComponent("account.lua") }
+    private var resolvFile: URL { directory.appendingPathComponent("resolv.conf") }
     private var configFile: URL { directory.appendingPathComponent("config.lua") }
 
     /// The client or the reader that owns it. Whoever stops the client holds `lock`, so a
@@ -88,7 +89,8 @@ final class LibraryEngine: SipEngine {
             // the password lives only in the Keychain: forget what the client saved
             try? FileManager.default.removeItem(at: accountFile)
             do {
-                try ClientConfig.lua(settings, accountFile: accountFile.path)
+                try dnsServers().write(to: resolvFile, atomically: true, encoding: .utf8)
+                try ClientConfig.lua(settings, accountFile: accountFile.path, resolvConf: resolvFile.path)
                     .write(to: configFile, atomically: true, encoding: .utf8)
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: configFile.path)
             } catch {
@@ -101,6 +103,15 @@ final class LibraryEngine: SipEngine {
             current = run
             Thread { [self] in read(run) }.start()
         }
+    }
+
+    /// The SIP library reads its DNS servers from a resolv.conf file, and iOS has none: write
+    /// one from the servers the phone is using, or well-known public ones if it reports none.
+    private func dnsServers() -> String {
+        var buffer = [CChar](repeating: 0, count: 512)
+        let found = soft_phone_dns_servers(&buffer, UInt(buffer.count))
+        let text = String(cString: buffer)
+        return found > 0 ? text : "nameserver 1.1.1.1\nnameserver 8.8.8.8\n"
     }
 
     func call(_ address: String) {

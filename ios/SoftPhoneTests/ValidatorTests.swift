@@ -40,3 +40,33 @@ final class ValidatorTests: XCTestCase {
         XCTAssertFalse(json.contains("other"))
     }
 }
+
+final class ConfirmTests: XCTestCase {
+    final class MemoryStore: SettingsStore {
+        var saved: AccountSettings?
+        func load() -> AccountSettings { saved ?? AccountSettings() }
+        func save(_ settings: AccountSettings) { saved = settings }
+    }
+
+    @MainActor func testOKWithValidFieldsSavesAndRegisters() {
+        let store = MemoryStore()
+        var applied: [AccountSettings] = []
+        let model = SettingsModel(store: store, onApply: { applied.append($0) })
+        model.edit(.username) { $0.username = "alice" }
+        model.edit(.password) { $0.password = "pw" }
+        XCTAssertTrue(model.confirm())
+        XCTAssertEqual(store.saved?.username, "alice")
+        XCTAssertEqual(store.saved?.registerEnabled, true)
+        XCTAssertEqual(applied.last?.registerEnabled, true)
+    }
+
+    @MainActor func testOKWithABadFieldShowsTheErrorsAndSavesNothing() {
+        let store = MemoryStore()
+        let model = SettingsModel(store: store, onApply: { _ in })
+        model.edit(.username) { $0.username = "alice" }   // no password
+        XCTAssertFalse(model.confirm())
+        XCTAssertNil(store.saved)
+        XCTAssertNotNil(model.shownProblem(.password))
+        XCTAssertFalse(model.settings.registerEnabled)
+    }
+}

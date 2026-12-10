@@ -25,8 +25,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.inmedia.softphone
         SWIFT_OBJC_BRIDGING_HEADER: SoftPhone/SipPhone-Bridging-Header.h
-        # the client library is C++ and uses zlib
-        OTHER_LDFLAGS: [-lc++, -lz]
+        # the client library is C++ and uses zlib; libresolv reads the phone's DNS servers
+        OTHER_LDFLAGS: [-lc++, -lz, -lresolv]
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       # built by ../ios/get-library.sh from the stun repo (library/ios)

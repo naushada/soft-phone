@@ -170,7 +170,49 @@ The client has no mute command, and changing the shared C++ was not needed:
 - Tests use a fake audio object (the toggles, only-while-connected, reset at the end). Whether
   the far side really hears silence needs a real call on a device.
 
+## 10. Running on a real iPhone
+
+What it took, in order. Team ids, device ids and passwords are not written here.
+
+1. A Mac with Xcode, an Apple ID signed in under Xcode > Settings > Accounts (a free account
+   works for your own phone), and the phone on a cable, unlocked, with "Trust This Computer".
+2. Developer Mode on the phone: Settings > Privacy & Security > Developer Mode, restart, then
+   confirm "Turn On" after the restart. Until then Xcode says "Enable Developer Mode" and
+   cannot install anything. `xcrun devicectl list devices` shows the phone as connected;
+   `xcrun devicectl device info details --device <id>` shows "Developer Mode Status: Enabled".
+3. Signing: with `DEVELOPMENT_TEAM=<your team id>` on the command line (not saved in the
+   project) and `-allowProvisioningUpdates`, Xcode makes the provisioning profile itself.
+   `xcodebuild -project SoftPhone.xcodeproj -scheme SoftPhone -destination 'id=<device id>'
+   -allowProvisioningUpdates DEVELOPMENT_TEAM=<team> build`.
+   Problem: `errSecInternalComponent` at CodeSign. The signing key sits in the login keychain
+   and a command-line session may not use it until the key is allowed for Apple's tools. Fix:
+   run once from Xcode with the phone chosen as the destination, and answer the keychain
+   question with "Always Allow" (or `security set-key-partition-list -S apple-tool:,apple: -s`
+   in Terminal, which needs the keychain password). Check it works with a `codesign --sign` of
+   a scratch copy of any binary.
+4. Install and start: `xcrun devicectl device install app --device <id> SoftPhone.app`, then
+   `xcrun devicectl device process launch --device <id> org.inmedia.softphone`. The first launch
+   fails with "profile has not been explicitly trusted" until the phone trusts the developer:
+   Settings > General > VPN & Device Management > the Apple Development entry with your own
+   Apple ID > Trust. Add `--console --terminate-existing` to see the app's output (the client's
+   log lines) in the terminal.
+5. Problem: the status stayed "Registering..." on the phone although it worked in the simulator
+   and the server answered the Mac. Cause: Sofia-SIP finds its DNS servers in `/etc/resolv.conf`,
+   which an iOS app does not have, so no host name resolved (the simulator reads the Mac's file,
+   which hid it). Fix, two parts:
+   - stun: the client has an optional `resolv_conf` setting (the `SRESTAG_RESOLV_CONF` tag); the
+     test runs a small DNS server on port 53 and calls a made-up host name (skips without root).
+   - app: `DnsServers.c` reads the phone's DNS servers with libresolv (`-lresolv`), `LibraryEngine`
+     writes them to `resolv.conf` in the app folder before each start (public servers if none
+     are found) and the config names that file.
+   After this the log shows `401 challenge: sending credentials` and the status turns green.
+6. Problem found on the phone: with the fields filled in there was no obvious way to apply
+   them (the switch or the back arrow did it). Settings now has an **OK** button: with all fields
+   valid it saves, switches registration on and closes; otherwise it shows what is wrong.
+
+Lesson: a simulator shares the Mac's network setup, so DNS, firewalls and the local network
+are only really tested on a phone.
+
 ## Next
 
-A build for a real device (signing, `iphoneos` library), a call with real audio, and the
-invite-code enrolment.
+A call with real audio between the iPhone and another phone, then the invite-code enrolment.

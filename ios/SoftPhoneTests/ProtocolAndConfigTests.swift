@@ -38,5 +38,8 @@ final class ProtocolAndConfigTests: XCTestCase {
         XCTAssertTrue(lua.contains("transport=tcp"))
         XCTAssertTrue(lua.contains("register_refresh_ms = 120000"))
         XCTAssertFalse(lua.contains("secret"))
+        XCTAssertFalse(lua.contains("resolv_conf"))
+        XCTAssertTrue(ClientConfig.lua(s, accountFile: "/x/a.lua", resolvConf: "/x/resolv.conf")
+            .contains("resolv_conf = \"/x/resolv.conf\""))
     }
 }

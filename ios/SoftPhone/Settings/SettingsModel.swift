@@ -43,6 +43,19 @@ final class SettingsModel: ObservableObject {
         onApply(settings)
     }
 
+    /// The OK button: with every field valid, saves, switches registration on and says true (the
+    /// screen closes). Otherwise every error shows and nothing changes.
+    @discardableResult
+    func confirm() -> Bool {
+        guard canRegister else {
+            touched = Set(Field.allCases)
+            return false
+        }
+        settings.registerEnabled = true
+        save()
+        return true
+    }
+
     func shownProblem(_ field: Field) -> String? { touched.contains(field) ? problems[field] : nil }
 
     /// Called when the user leaves the screen.

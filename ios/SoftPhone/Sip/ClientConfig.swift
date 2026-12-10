@@ -5,13 +5,14 @@ import Foundation
 enum ClientConfig {
     static let localSipPort = 5090
 
-    static func lua(_ s: AccountSettings, accountFile: String) -> String {
+    static func lua(_ s: AccountSettings, accountFile: String, resolvConf: String? = nil) -> String {
         let transport = s.transport == .tcp ? "tcp" : "udp"
         let name = s.effectiveDisplayName
         var out = "return {\n"
         out += "  from = \"sip:\(s.server)\",\n"
         out += "  registrar = \"sip:\(s.server):\(s.port)\",\n"
         out += "  account_file = \"\(accountFile)\",\n"
+        if let resolvConf { out += "  resolv_conf = \"\(resolvConf)\",\n" }
         if !name.isEmpty { out += "  display_name = \"\(name)\",\n" }
         out += "  local_url = \"sip:0.0.0.0:\(localSipPort);transport=\(transport)\",\n"
         out += "  register_refresh_ms = \((Int(s.expirySeconds) ?? 300) * 1000),\n"

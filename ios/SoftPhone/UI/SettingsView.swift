@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     @State private var advanced = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let s = model.settings
@@ -13,6 +14,15 @@ struct SettingsView: View {
                 text("Username", s.username, .username) { $0.username = $1.trimmingCharacters(in: .whitespaces) }
                 secret("Password", s.password, .password) { $0.password = $1 }
                 text("Display name", s.displayName, .displayName) { $0.displayName = $1 }
+            }
+            Section {
+                Button { if model.confirm() { dismiss() } } label: {
+                    Text("OK").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                if !model.touched.isEmpty && !model.canRegister {
+                    Text("Fix the fields marked in red.").font(.footnote).foregroundStyle(.red)
+                }
             }
             Button(advanced ? "Hide advanced" : "Advanced") { advanced.toggle() }
             if advanced {
