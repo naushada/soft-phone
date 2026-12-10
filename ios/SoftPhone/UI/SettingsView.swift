@@ -1,0 +1,63 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var model: SettingsModel
+    @State private var advanced = false
+
+    var body: some View {
+        let s = model.settings
+        Form {
+            Section("Account") {
+                Toggle("Register to server", isOn: Binding(get: { s.registerEnabled }, set: model.setRegisterEnabled))
+                text("Server", s.server, .server, keyboard: .URL) { $0.server = $1.trimmingCharacters(in: .whitespaces) }
+                text("Username", s.username, .username) { $0.username = $1.trimmingCharacters(in: .whitespaces) }
+                secret("Password", s.password, .password) { $0.password = $1 }
+                text("Display name", s.displayName, .displayName) { $0.displayName = $1 }
+            }
+            Button(advanced ? "Hide advanced" : "Advanced") { advanced.toggle() }
+            if advanced {
+                Section("Advanced") {
+                    text("Port", s.port, .port, keyboard: .numberPad) { $0.port = $1.trimmingCharacters(in: .whitespaces) }
+                    Picker("Transport", selection: Binding(get: { s.transport }, set: { t in model.edit(nil) { $0.transport = t } })) {
+                        ForEach(Transport.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    text("Auth username (if different)", s.authUsername, .authUsername) { $0.authUsername = $1.trimmingCharacters(in: .whitespaces) }
+                    text("Registration expiry (s)", s.expirySeconds, .expiry, keyboard: .numberPad) { $0.expirySeconds = $1.trimmingCharacters(in: .whitespaces) }
+                    text("Peer list URL", s.peerListUrl, .peerListUrl, keyboard: .URL) { $0.peerListUrl = $1.trimmingCharacters(in: .whitespaces) }
+                    text("Peer list user", s.peerListUser, nil) { $0.peerListUser = $1.trimmingCharacters(in: .whitespaces) }
+                    secret("Peer list password", s.peerListPassword, nil) { $0.peerListPassword = $1 }
+                    Toggle("Register at app start", isOn: Binding(get: { s.registerAtStart }, set: { on in model.edit(nil) { $0.registerAtStart = on } }))
+                }
+            }
+        }
+        .navigationTitle("Settings")
+    }
+
+    private func text(_ label: String, _ value: String, _ field: Field?, keyboard: UIKeyboardType = .default,
+                      change: @escaping (inout AccountSettings, String) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TextField(label, text: Binding(get: { value }, set: { t in model.edit(field) { change(&$0, t) } }))
+                .keyboardType(keyboard)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            problem(field)
+        }
+    }
+
+    private func secret(_ label: String, _ value: String, _ field: Field?,
+                        change: @escaping (inout AccountSettings, String) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SecureField(label, text: Binding(get: { value }, set: { t in model.edit(field) { change(&$0, t) } }))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            problem(field)
+        }
+    }
+
+    @ViewBuilder private func problem(_ field: Field?) -> some View {
+        if let field, let text = model.shownProblem(field) {
+            Text(text).font(.footnote).foregroundStyle(.red)
+        }
+    }
+}

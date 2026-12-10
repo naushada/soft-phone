@@ -1,0 +1,54 @@
+name: SoftPhone
+options:
+  bundleIdPrefix: org.inmedia
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  SoftPhone:
+    type: application
+    platform: iOS
+    sources: [SoftPhone]
+    info:
+      path: SoftPhone/Info.plist
+      properties:
+        CFBundleDisplayName: Soft Phone
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMicrophoneUsageDescription: The microphone is used to speak in a call.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.inmedia.softphone
+        SWIFT_OBJC_BRIDGING_HEADER: SoftPhone/SipPhone-Bridging-Header.h
+        # the client library is C++ and uses zlib
+        OTHER_LDFLAGS: [-lc++, -lz]
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      # built by ../ios/get-library.sh from the stun repo (library/ios)
+      - framework: Frameworks/SipPhone.xcframework
+        embed: false
+      - sdk: AVFoundation.framework
+      - sdk: AudioToolbox.framework
+      - sdk: CoreAudio.framework
+      - sdk: Foundation.framework
+  SoftPhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SoftPhoneTests]
+    dependencies:
+      - target: SoftPhone
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  SoftPhone:
+    build:
+      targets:
+        SoftPhone: all
+    test:
+      targets: [SoftPhoneTests]

@@ -1,0 +1,6 @@
+Frameworks/
+build/
+*.xcodeproj
+SoftPhone/Info.plist
+xcuserdata/
+DerivedData/
