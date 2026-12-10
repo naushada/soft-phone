@@ -153,11 +153,13 @@ Shown once the state is **Registered**; otherwise it shows the status text and a
 |---|---|---|
 | Language / UI | Swift, SwiftUI | Kotlin, Jetpack Compose |
 | Minimum OS | iOS 16 | Android 8.0 (API 26) |
-| SIP stack | PJSIP (pjsua2) | PJSIP (pjsua2) |
+| SIP and audio | our C++ `sip-client -a control`, started by the app, over stdin/stdout pipes | the same client, built with the NDK |
 | Background | v1: **foreground only**. Registration drops when the app is suspended | v1: a **foreground service** with a notification keeps the registration while the switch is on |
 | Permissions | microphone, local network | microphone, notifications (API 33+), foreground service |
 
-One SIP stack for both apps gives the same behaviour on both and a single set of server quirks to learn. The apps share this spec, not code. If the user prefers a native stack (Linphone SDK), only this row changes.
+The apps are only the UI. All SIP, RTP and audio is done by the same `sip-client` the Pi's Java and web screens use (stun repo, `softphone/SPEC.md` section 4: the line protocol; `modules/sip`). The app writes the client's Lua config from the settings, starts it, sends `ACCOUNT user password` when the client asks (`NEED_ACCOUNT`), and shows `REGISTERED` / `REGISTER_FAILED <code>`. The client retries a failed REGISTER itself (5 s doubling to 5 min), so the app only reports. The password goes over the pipe only, never into the config file.
+
+On Android the client is shipped as `libsip_client.so` and run from the app's native library folder. On iOS an app may not start a child process, so there the client must be linked into the app as a library with the same line protocol over an in-process pipe (decide when iOS starts). Its `account_file` keeps the login in a file in app-private storage; the app deletes it before every start so the Keystore stays the only permanent home of the password.
 
 Incoming calls to a suspended iPhone need push notifications (PushKit, CallKit) and a push gateway next to Kamailio. That is **out of scope for v1** and is the biggest later task; until then iOS can call out any time and receive only while the app is open.
 
@@ -197,6 +199,7 @@ soft-phone/
 2. Android: project, settings screen with fields and Keychain-style storage, no networking.
 3. Android: register, status icon.
 4. Android: create account with an invite code (3a).
+3b. Android: build `sip-client` (Sofia-SIP, oRTP, Lua, miniaudio) with the NDK and ship it as `libsip_client.so`. Built for arm64-v8a with `android/native/build.sh` (in Podman, stun cloned from git at a pinned commit). Still to do: run it on an emulator and a phone; armeabi-v7a only if the phone needs it.
 5. Android: peer list fetch and screen.
 6. Android: call and disconnect, audio.
 7. Android: incoming call, foreground service, network change.
@@ -209,4 +212,4 @@ Android goes first only because it needs no push work for the same result; swap 
 1. May the user change the display name the admin typed? It needs a small `/enrol` change (a `display_name` field, checked and unique); v1 leaves the admin's name.
 2. Is Opus wanted now? It needs a check of the rtpengine build on the VPS.
 3. Do the apps need to reach the Pi/Cisco phones in the same peer list? (They already appear in it.)
-4. Is a native Java or Linphone stack preferred over PJSIP?
+4. Should the client accept `ACCOUNT` without saving the login to `account_file`? Today the app deletes the file at every start.

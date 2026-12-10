@@ -14,7 +14,10 @@ object Validator {
         if (!USER.matches(s.username)) {
             problems[Field.USERNAME] = "Lower case letters, digits, . _ - (1 to 64)"
         }
-        if (s.password.isEmpty()) problems[Field.PASSWORD] = "Required"
+        // the pipe protocol's rule for a password: 1 to 64 printable ASCII characters
+        if (s.password.isEmpty() || s.password.length > 64 || s.password.any { it !in ' '..'~' }) {
+            problems[Field.PASSWORD] = "1 to 64 plain characters"
+        }
         if (s.displayName.length > 32 || s.displayName.any { it < ' ' || it == '"' || it == '\\' }) {
             problems[Field.DISPLAY_NAME] = "At most 32 characters, without \" or \\"
         }

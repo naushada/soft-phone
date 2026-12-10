@@ -29,6 +29,14 @@ class ValidatorTest {
         assertTrue(problems(good.copy(username = "3fa9c01b")).isEmpty())
     }
 
+    @Test fun `password follows the pipe protocol`() {
+        for (bad in listOf("", "x".repeat(65), "caf\u00e9", "tab\there")) {
+            assertTrue(bad, Field.PASSWORD in problems(good.copy(password = bad)))
+        }
+        assertTrue(problems(good.copy(password = "a pass phrase!", )).isEmpty())
+        assertTrue(problems(good.copy(password = "x".repeat(64))).isEmpty())
+    }
+
     @Test fun `port and expiry ranges`() {
         for (bad in listOf("", "0", "65536", "x", "-1")) {
             assertTrue(bad, Field.PORT in problems(good.copy(port = bad)))

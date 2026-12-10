@@ -3,3 +3,6 @@ build/
 local.properties
 *.iml
 .idea/
+
+# built by native/build.sh, not kept in git
+app/src/main/jniLibs/

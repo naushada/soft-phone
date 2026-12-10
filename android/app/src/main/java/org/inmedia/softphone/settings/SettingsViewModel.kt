@@ -6,8 +6,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
 /** Holds the settings being edited. Nothing here touches the network yet. */
-class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
-    var settings by mutableStateOf(store.load())
+class SettingsViewModel(
+    private val store: SettingsStore,
+    /** Told the account to use whenever the switch changes or the settings are saved. */
+    private val onApply: (AccountSettings) -> Unit = {},
+) : ViewModel() {
+    // without "register at app start" the switch begins off
+    var settings by mutableStateOf(store.load().let { if (it.registerAtStart) it else it.copy(registerEnabled = false) })
         private set
 
     /** Problems of every field; shown only for fields the user has touched. */
@@ -35,10 +40,14 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
             return
         }
         settings = settings.copy(registerEnabled = on)
+        onApply(settings)
     }
 
     fun shownProblem(field: Field): String? = if (field in touched) problems[field] else null
 
     /** Called when the user leaves the screen. */
-    fun save() = store.save(settings)
+    fun save() {
+        store.save(settings)
+        onApply(settings)
+    }
 }

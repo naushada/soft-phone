@@ -12,7 +12,8 @@ RUN mkdir -p $ANDROID_HOME/cmdline-tools \
     && unzip -q /tmp/c.zip -d $ANDROID_HOME/cmdline-tools && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest \
     && rm /tmp/c.zip \
     && yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null \
-    && $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
+    && $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;34.0.0" "platform-tools"
 WORKDIR /app
 COPY . .
-RUN gradle --no-daemon testDebugUnitTest assembleDebug
+# the cache mount keeps downloaded libraries between builds
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked gradle --no-daemon testDebugUnitTest assembleDebug

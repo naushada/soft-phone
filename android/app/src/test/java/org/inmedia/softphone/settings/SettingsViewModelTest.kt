@@ -21,7 +21,7 @@ class SettingsViewModelTest {
         val vm = SettingsViewModel(Memory())
         vm.setRegisterEnabled(true)
         assertFalse(vm.settings.registerEnabled)
-        assertEquals("Required", vm.shownProblem(Field.PASSWORD))
+        assertEquals("1 to 64 plain characters", vm.shownProblem(Field.PASSWORD))
     }
 
     @Test fun `problems show only for fields the user touched`() {
@@ -47,5 +47,30 @@ class SettingsViewModelTest {
         vm.setRegisterEnabled(true)
         vm.save()
         assertEquals(vm.settings, SettingsViewModel(store).settings)
+    }
+
+    @Test fun `switch and save tell the app which account to use`() {
+        val applied = mutableListOf<AccountSettings>()
+        val vm = SettingsViewModel(Memory(), onApply = { applied += it })
+        filled(vm)
+        vm.setRegisterEnabled(true)
+        assertTrue(applied.last().registerEnabled)
+        vm.setRegisterEnabled(false)
+        assertFalse(applied.last().registerEnabled)
+        vm.save()
+        assertEquals(3, applied.size)
+    }
+
+    @Test fun `invalid switch attempt applies nothing`() {
+        val applied = mutableListOf<AccountSettings>()
+        SettingsViewModel(Memory(), onApply = { applied += it }).setRegisterEnabled(true)
+        assertTrue(applied.isEmpty())
+    }
+
+    @Test fun `without register at start the switch begins off`() {
+        val store = Memory(AccountSettings(username = "alice", password = "p", registerEnabled = true, registerAtStart = false))
+        assertFalse(SettingsViewModel(store).settings.registerEnabled)
+        store.kept = store.kept.copy(registerAtStart = true)
+        assertTrue(SettingsViewModel(store).settings.registerEnabled)
     }
 }
