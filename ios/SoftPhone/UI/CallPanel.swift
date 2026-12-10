@@ -22,7 +22,7 @@ struct CallPanel: View {
                     Button("Dismiss") { call.dismiss() }.buttonStyle(.bordered)
                 } else {
                     Button(role: .destructive) { call.disconnect() } label: {
-                        Text("Disconnect").frame(maxWidth: .infinity)
+                        Text(disconnectTitle).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
@@ -32,6 +32,14 @@ struct CallPanel: View {
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    /// "Cancel" until the other side has answered, "Disconnect" after.
+    private var disconnectTitle: String {
+        switch call.state {
+        case .calling, .ringing, .answering: return "Cancel"
+        default: return "Disconnect"
         }
     }
 
