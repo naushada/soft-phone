@@ -45,6 +45,17 @@ final class AppModel: ObservableObject {
         controller.apply(settings.settings)  // register at app start, if that is wanted
 
         #if DEBUG
+        // Debug builds only: a login for the peer list from the launch environment, so a test
+        // phone needs no typing (xcrun devicectl ... --environment-variables). Never logged.
+        let env = ProcessInfo.processInfo.environment
+        if let user = env["SOFTPHONE_SEED_PEER_USER"], let password = env["SOFTPHONE_SEED_PEER_PASSWORD"] {
+            settings.edit(nil) {
+                $0.peerListUser = user
+                $0.peerListPassword = password
+                if let url = env["SOFTPHONE_SEED_PEER_URL"] { $0.peerListUrl = url }
+            }
+            settings.save()
+        }
         if let scene = demoScene, ["calling", "connected", "busy"].contains(scene) {
             let first = Peer(address: "sip:bob@demo.example:5080", user: "bob", name: "Bob")
             let call = self.call
