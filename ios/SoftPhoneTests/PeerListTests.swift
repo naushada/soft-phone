@@ -53,6 +53,15 @@ final class PeerListModelTests: XCTestCase {
         XCTAssertNil(model.error)
     }
 
+    func testRefusedWithoutALoginAsksForOne() async {
+        let model = PeerListModel { _ in FakeFetcher(result: .failure(.badLogin)) }
+        await model.refresh(settings)   // no peer list user
+        XCTAssertEqual(model.error, "Enter the peer list login in Settings > Advanced")
+        var s = settings; s.peerListUser = "list"; s.peerListPassword = "wrong"
+        await model.refresh(s)
+        XCTAssertEqual(model.error, PeerError.badLogin.text)
+    }
+
     func testOnlyHttpsAddressesAreFetched() {
         var s = settings; s.peerListUrl = "http://x/peers.txt"
         XCTAssertNil(PeerListModel.fetcher(s))

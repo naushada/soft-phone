@@ -1,7 +1,8 @@
 import XCTest
 @testable import SoftPhone
 
-/// Opt-in, against the real server: reads ~/.sip/alice.env and ~/.sip/peers.env on the Mac at run
+/// Opt-in twice: it rings a real phone, so it runs only with `TEST_RUNNER_SOFTPHONE_LIVE_CALL=1`
+/// in the environment of xcodebuild, and only with the ~/.sip files. Against the real server: reads ~/.sip/alice.env and ~/.sip/peers.env on the Mac at run
 /// time (never printed, never stored), registers as alice, and calls the first peer that is online.
 /// That phone rings for a moment. Skipped when the files are missing.
 @MainActor
@@ -24,6 +25,8 @@ final class LiveCallTests: XCTestCase {
     }
 
     func testCallsAnOnlinePeerAndHangsUp() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SOFTPHONE_LIVE_CALL"] == "1",
+                          "rings a real phone: set TEST_RUNNER_SOFTPHONE_LIVE_CALL=1 to run it")
         signal(SIGPIPE, SIG_IGN)
         let alice = try env("alice.env"), peerEnv = try env("peers.env")
         let hostPort = try XCTUnwrap(alice["SIP_SERVER"]).split(separator: ":")

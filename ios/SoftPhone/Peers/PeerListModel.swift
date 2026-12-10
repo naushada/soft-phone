@@ -32,7 +32,14 @@ final class PeerListModel: ObservableObject {
             error = nil
             loaded = true
         } catch let failure as PeerError {
-            if !Task.isCancelled { error = failure.text; loaded = true }
+            if Task.isCancelled { return }
+            // an account made by hand has no list login until one is typed in
+            if failure == .badLogin && settings.peerListUser.isEmpty {
+                error = "Enter the peer list login in Settings > Advanced"
+            } else {
+                error = failure.text
+            }
+            loaded = true
         } catch {
             // cancelled
         }

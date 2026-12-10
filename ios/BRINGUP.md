@@ -111,8 +111,9 @@ error line when a fetch fails. Only https addresses are fetched.
 - Tests: the state machine with a fake engine and audio. `LiveCallTests` (opt-in, same
   `~/.sip` files, skipped without them) registers the test account, takes the first online
   peer from the real list, calls it, hangs up as soon as it rings, and checks the states:
-  `calling > ringing > ending > idle`. That phone rings for a moment, so run it only when
-  that is fine.
+  `calling > ringing > ending > idle`. That phone rings for a moment, so it runs only when asked for:
+  `TEST_RUNNER_SOFTPHONE_LIVE_CALL=1 xcodebuild ... test -only-testing:SoftPhoneTests/LiveCallTests`.
+  (It once ran with every full test run and rang a desk phone each time; now it is skipped.)
 - Not covered yet: audio over a real call on a device (the simulator test hangs up on ring).
 
 ## 7. Incoming calls
