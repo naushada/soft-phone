@@ -8,6 +8,9 @@ enum ControlProtocol {
         case registered
         case registerFailed(code: Int)
         case error(String)
+        case ringing
+        case connected
+        case ended(String)
         /// Call events and anything else: not used by the registration screen.
         case other
     }
@@ -22,6 +25,9 @@ enum ControlProtocol {
         case "REGISTERED": return .registered
         case "REGISTER_FAILED": return .registerFailed(code: Int(rest.trimmingCharacters(in: .whitespaces)) ?? 0)
         case "ERROR": return .error(rest)
+        case "RINGING": return .ringing
+        case "CONNECTED": return .connected
+        case "ENDED": return .ended(rest)
         default: return .other
         }
     }
@@ -30,4 +36,12 @@ enum ControlProtocol {
     static func account(_ username: String, _ password: String) -> String { "ACCOUNT \(username) \(password)\n" }
 
     static let quit = "QUIT\n"
+    static let hangup = "HANGUP\n"
+
+    /// nil when the address could not be sent as one line (the client refuses spaces and control bytes).
+    static func call(_ address: String) -> String? {
+        guard address.hasPrefix("sip:"), address.utf8.count <= 400,
+              !address.unicodeScalars.contains(where: { $0.value <= 0x20 || $0.value == 0x7F }) else { return nil }
+        return "CALL \(address)\n"
+    }
 }

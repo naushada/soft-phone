@@ -7,6 +7,7 @@ final class AppModel: ObservableObject {
     let controller: RegistrationController
     let settings: SettingsModel
     let peers = PeerListModel()
+    let call: CallController
     private let monitor = NWPathMonitor()
     private let network = NetworkState()
 
@@ -18,6 +19,7 @@ final class AppModel: ObservableObject {
         let engine = LibraryEngine(directory: support.appendingPathComponent("SoftPhone"), networkUp: { network.up })
         let controller = RegistrationController(engine: engine)
         self.controller = controller
+        call = CallController(engine: engine, audio: SystemCallAudio())
         settings = SettingsModel(store: KeychainSettingsStore(), onApply: { controller.apply($0) })
         monitor.pathUpdateHandler = { path in network.up = path.status == .satisfied }
         monitor.start(queue: DispatchQueue(label: "softphone.network"))

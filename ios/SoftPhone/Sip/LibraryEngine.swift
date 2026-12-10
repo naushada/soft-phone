@@ -4,6 +4,7 @@ import Foundation
 /// over its two descriptors. One client per process: a new `register` stops the old one first.
 final class LibraryEngine: SipEngine {
     var listener: ((EngineEvent) -> Void)?
+    var callListener: ((CallEvent) -> Void)?
 
     private let directory: URL
     private let networkUp: () -> Bool
@@ -35,6 +36,8 @@ final class LibraryEngine: SipEngine {
         var stopping = false
         var alive = true
         var deadline: Date?
+        /// A call command is outstanding: an ERROR line then belongs to the call.
+        var callPending = false
         let done = DispatchSemaphore(value: 0)
 
         init(settings: AccountSettings, phone: OpaquePointer) {
@@ -63,6 +66,10 @@ final class LibraryEngine: SipEngine {
             lock.unlock()
             if first { send(ControlProtocol.quit) }
         }
+
+        func setCallPending(_ on: Bool) { lock.lock(); callPending = on; lock.unlock() }
+        func takeCallPending() -> Bool { lock.lock(); defer { lock.unlock() }; let was = callPending; callPending = false; return was }
+        var hasCallPending: Bool { lock.lock(); defer { lock.unlock() }; return callPending }
 
         var isStopping: Bool { lock.lock(); defer { lock.unlock() }; return stopping }
         var deadlinePassed: Bool { lock.lock(); defer { lock.unlock() }; return deadline.map { Date() > $0 } ?? false }
@@ -94,6 +101,21 @@ final class LibraryEngine: SipEngine {
             current = run
             Thread { [self] in read(run) }.start()
         }
+    }
+
+    func call(_ address: String) {
+        guard let line = ControlProtocol.call(address) else {
+            return emitCall(.error("not a valid address"))
+        }
+        queue.async { [self] in
+            guard let run = current else { return emitCall(.error("not registered")) }
+            run.setCallPending(true)
+            run.send(line)
+        }
+    }
+
+    func hangup() {
+        queue.async { [self] in current?.send(ControlProtocol.hangup) }
     }
 
     func unregister() {
@@ -146,7 +168,15 @@ final class LibraryEngine: SipEngine {
         case .registerFailed(let code):
             if !stopping { emit(EngineEvent(kind: .failed, code: code, networkUp: networkUp())) }
         case .error(let text):
-            if !stopping { emit(EngineEvent(kind: .error, text: text)) }
+            if stopping { break }
+            if run.takeCallPending() { emitCall(.error(text)) } else { emit(EngineEvent(kind: .error, text: text)) }
+        case .ringing:
+            if !stopping { emitCall(.ringing) }
+        case .connected:
+            if !stopping { emitCall(.connected) }
+        case .ended(let reason):
+            _ = run.takeCallPending()
+            if !stopping { emitCall(.ended(reason)) }
         case .other:
             break
         }
@@ -154,4 +184,5 @@ final class LibraryEngine: SipEngine {
     }
 
     private func emit(_ event: EngineEvent) { listener?(event) }
+    private func emitCall(_ event: CallEvent) { callListener?(event) }
 }

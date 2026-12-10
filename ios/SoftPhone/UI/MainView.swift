@@ -5,6 +5,7 @@ struct MainView: View {
     @ObservedObject var controller: RegistrationController
     let settings: SettingsModel
     @ObservedObject var peers: PeerListModel
+    @ObservedObject var call: CallController
     @State private var showSettings = false
 
     var body: some View {
@@ -21,7 +22,7 @@ struct MainView: View {
                 }
                 .buttonStyle(.plain)
                 if case .registered = controller.state {
-                    PeerListView(model: peers, settings: { settings.settings })
+                    PeerListView(model: peers, call: call, settings: { settings.settings })
                 } else {
                     Spacer()
                 }

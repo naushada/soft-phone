@@ -1,0 +1,27 @@
+import AVFoundation
+
+/// The microphone permission and the `playAndRecord` / `voiceChat` audio session (SPEC.md section 6).
+struct SystemCallAudio: CallAudio {
+    func begin() async -> Bool {
+        let granted: Bool = await withCheckedContinuation { continuation in
+            if #available(iOS 17, *) {
+                AVAudioApplication.requestRecordPermission { continuation.resume(returning: $0) }
+            } else {
+                AVAudioSession.sharedInstance().requestRecordPermission { continuation.resume(returning: $0) }
+            }
+        }
+        guard granted else { return false }
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+            try session.setActive(true)
+        } catch {
+            return false
+        }
+        return true
+    }
+
+    func end() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}

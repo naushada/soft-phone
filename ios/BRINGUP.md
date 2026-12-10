@@ -91,8 +91,32 @@ login at once and maps 401/403, other codes and network failures to a message;
 on screen (`.task`, cancelled when it goes away), and keeps the last list, greyed, with an
 error line when a fetch fails. Only https addresses are fetched.
 
+## 6. Call and Disconnect
+
+- `ControlProtocol` gained `RINGING`, `CONNECTED`, `ENDED <reason>` and the lines `CALL <uri>`
+  (refused in the app if the address has a space or control byte) and `HANGUP`.
+- `SipEngine` got `callListener`, `call(_:)`, `hangup()`. A plain `ERROR` line used to mean
+  "the engine stopped"; while a CALL is outstanding the engine now sends it to the call
+  (for example "already in a call") instead of marking registration failed.
+- `CallController` is the call state machine: calling, ringing, connected (with the start time
+  for the running clock), ending, failed (stays until dismissed). One call at a time. Normal ends
+  (`hung up`, `cancelled`, `peer hung up`) close the panel; anything else shows a reason
+  (`486` Busy, `480` Not available, `404` Not found, `408` No answer, ...).
+- Audio: before CALL the app asks for the microphone and activates an `AVAudioSession`
+  (`playAndRecord`, `voiceChat`); no permission means no call and a message; it is
+  deactivated when the call ends. A hang-up while the permission is still being asked sends
+  nothing.
+- UI: `CallPanel` above the list (status, red Disconnect, Dismiss after a failure) and a Call
+  button on each row, disabled during a call.
+- Tests: the state machine with a fake engine and audio. `LiveCallTests` (opt-in, same
+  `~/.sip` files, skipped without them) registers the test account, takes the first online
+  peer from the real list, calls it, hangs up as soon as it rings, and checks the states:
+  `calling > ringing > ending > idle`. That phone rings for a moment, so run it only when
+  that is fine.
+- Not covered yet: audio over a real call on a device (the simulator test hangs up on ring).
+
 ## Next
 
-Call and Disconnect (CALL, HANGUP and the call events), then the audio session
-(`playAndRecord`, microphone permission), then incoming calls, then a device build and the
-invite-code enrolment.
+Incoming calls (`INCOMING`, `ANSWER`, `DECLINE`, answer panel; incoming calls to a suspended
+iPhone need push, out of scope for v1), mute and speaker, then a build for a real device and
+the invite-code enrolment.

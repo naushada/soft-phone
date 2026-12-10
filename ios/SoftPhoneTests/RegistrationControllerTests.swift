@@ -3,6 +3,11 @@ import XCTest
 
 final class FakeEngine: SipEngine {
     var listener: ((EngineEvent) -> Void)?
+    var callListener: ((CallEvent) -> Void)?
+    var calls: [String] = []
+    var hangups = 0
+    func call(_ address: String) { calls.append(address) }
+    func hangup() { hangups += 1 }
     var registered: [AccountSettings] = []
     var unregisters = 0
     func register(_ settings: AccountSettings) { registered.append(settings) }
