@@ -80,4 +80,42 @@ final class LibraryEngineTests: XCTestCase {
         let config = try String(contentsOf: dir.appendingPathComponent("config.lua"))
         XCTAssertFalse(config.contains("pw"))
     }
+
+    /// Needs `alice.env` (SIP_SERVER, SIP_PASSWORD) in the Mac's ~/.sip; skipped without it.
+    /// Registers as alice on the real server and logs out again. Nothing is printed.
+    func testRegistersWithTheRealServer() throws {
+        let home = ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] ?? NSHomeDirectory()
+        let file = URL(fileURLWithPath: home).appendingPathComponent(".sip/alice.env")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: file.path), "no ~/.sip/alice.env")
+        let text = try String(contentsOf: file)
+        var values: [String: String] = [:]
+        for line in text.split(separator: "\n") {
+            let parts = line.split(separator: "=", maxSplits: 1).map(String.init)
+            if parts.count == 2 { values[parts[0]] = parts[1] }
+        }
+        let server = try XCTUnwrap(values["SIP_SERVER"]).split(separator: ":")
+        var settings = AccountSettings()
+        settings.server = String(server[0])
+        if server.count > 1 { settings.port = String(server[1]) }
+        settings.username = "alice"
+        settings.password = try XCTUnwrap(values["SIP_PASSWORD"])
+        XCTAssertTrue(Validator.validate(settings).isEmpty)
+
+        let engine = LibraryEngine(directory: FileManager.default.temporaryDirectory.appendingPathComponent("live-\(UUID().uuidString)"))
+        let registered = expectation(description: "registered")
+        let cleared = expectation(description: "cleared")
+        var failure: EngineEvent?
+        engine.listener = { event in
+            switch event.kind {
+            case .ok: registered.fulfill()
+            case .cleared: cleared.fulfill()
+            default: failure = event
+            }
+        }
+        engine.register(settings)
+        wait(for: [registered], timeout: 60)
+        XCTAssertNil(failure, "failed with code \(failure?.code ?? 0)")
+        engine.unregister()
+        wait(for: [cleared], timeout: 10)
+    }
 }
