@@ -6,6 +6,7 @@ import Network
 final class AppModel: ObservableObject {
     let controller: RegistrationController
     let settings: SettingsModel
+    let peers = PeerListModel()
     private let monitor = NWPathMonitor()
     private let network = NetworkState()
 

@@ -4,6 +4,7 @@ import SwiftUI
 struct MainView: View {
     @ObservedObject var controller: RegistrationController
     let settings: SettingsModel
+    @ObservedObject var peers: PeerListModel
     @State private var showSettings = false
 
     var body: some View {
@@ -19,8 +20,11 @@ struct MainView: View {
                     .padding(8)
                 }
                 .buttonStyle(.plain)
-                Text("The list of people to call comes next.")
-                Spacer()
+                if case .registered = controller.state {
+                    PeerListView(model: peers, settings: { settings.settings })
+                } else {
+                    Spacer()
+                }
             }
             .padding()
             .navigationTitle("Soft Phone")
