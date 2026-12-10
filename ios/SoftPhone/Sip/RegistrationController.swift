@@ -29,6 +29,14 @@ final class RegistrationController: ObservableObject {
         engine.register(settings)
     }
 
+    /// Registers again with the same settings, as when the phone changed network: the client
+    /// is restarted, which also refreshes the DNS servers it uses.
+    func reapply(_ settings: AccountSettings) {
+        guard settings.registerEnabled, wanted != nil else { return }
+        state = .registering
+        engine.register(settings)
+    }
+
     func stop() {
         let wasOn = wanted != nil
         wanted = nil

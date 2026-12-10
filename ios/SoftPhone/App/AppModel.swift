@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import Network
 
 /// The settings being edited and the registration they drive.
@@ -10,6 +11,8 @@ final class AppModel: ObservableObject {
     let call: CallController
     private let monitor = NWPathMonitor()
     private let network = NetworkState()
+    private var changes: NetworkChange?
+    private var callWatch: AnyCancellable?
 
     init() {
         // a write to a client that has stopped must fail, not kill the app
@@ -40,7 +43,22 @@ final class AppModel: ObservableObject {
         peers = peerModel
         call = CallController(engine: engine, audio: audio)
         settings = SettingsModel(store: store, onApply: { controller.apply($0) })
-        monitor.pathUpdateHandler = { path in network.up = path.status == .satisfied }
+        let changes = NetworkChange(isBusy: { [weak self] in self?.call.state.busy ?? false },
+                                    restart: { [weak self] in
+                                        guard let self else { return }
+                                        self.controller.reapply(self.settings.settings)
+                                    })
+        self.changes = changes
+        callWatch = call.$state.sink { [weak changes] _ in
+            DispatchQueue.main.async { changes?.callStateChanged() }
+        }
+        monitor.pathUpdateHandler = { path in
+            network.up = path.status == .satisfied
+            // which network: the first interface the phone would use, for example "wifi:en0"
+            let name = path.status == .satisfied
+                ? path.availableInterfaces.first.map { "\($0.type):\($0.name)" } : nil
+            DispatchQueue.main.async { changes.changed(to: name) }
+        }
         monitor.start(queue: DispatchQueue(label: "softphone.network"))
         controller.apply(settings.settings)  // register at app start, if that is wanted
 

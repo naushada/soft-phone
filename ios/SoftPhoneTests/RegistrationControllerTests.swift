@@ -26,6 +26,24 @@ final class RegistrationControllerTests: XCTestCase {
         return s
     }
 
+    func testReapplyRegistersAgainWithTheSameSettings() {
+        let engine = FakeEngine(), c = RegistrationController(engine: engine)
+        c.apply(settings())
+        c.apply(settings())                      // nothing changed: one REGISTER
+        XCTAssertEqual(engine.registered.count, 1)
+        c.reapply(settings())                    // the network changed: again
+        XCTAssertEqual(engine.registered.count, 2)
+        XCTAssertEqual(c.state, .registering)
+    }
+
+    func testReapplyDoesNothingWhenRegistrationIsOff() {
+        let engine = FakeEngine(), c = RegistrationController(engine: engine)
+        c.reapply(settings())
+        c.apply(settings(on: false))
+        c.reapply(settings(on: false))
+        XCTAssertEqual(engine.registered.count, 0)
+    }
+
     private func deliver(_ engine: FakeEngine, _ event: EngineEvent) async {
         engine.listener?(event)
         await Task.yield(); await Task.yield()
@@ -67,5 +85,61 @@ final class RegistrationControllerTests: XCTestCase {
         c.apply(settings()); c.stop()
         await deliver(engine, EngineEvent(kind: .ok))
         XCTAssertEqual(c.state, .off)
+    }
+}
+
+@MainActor
+final class NetworkChangeTests: XCTestCase {
+    private func make(busy: @escaping () -> Bool = { false }) -> (NetworkChange, () -> Int) {
+        var count = 0
+        return (NetworkChange(isBusy: busy, restart: { count += 1 }), { count })
+    }
+
+    func testTheFirstNetworkIsNotAChange() {
+        let (c, n) = make()
+        c.changed(to: "wifi:en0")
+        c.changed(to: "wifi:en0")
+        XCTAssertEqual(n(), 0)
+    }
+
+    func testAChangedNetworkRestartsOnce() {
+        let (c, n) = make()
+        c.changed(to: "wifi:en0")
+        c.changed(to: "cellular:pdp_ip0")
+        XCTAssertEqual(n(), 1)
+        c.changed(to: "cellular:pdp_ip0")
+        c.callStateChanged()
+        XCTAssertEqual(n(), 1)
+    }
+
+    func testNoNetworkAndBackOnTheSameOneIsNotAChange() {
+        let (c, n) = make()
+        c.changed(to: "wifi:en0")
+        c.changed(to: nil)
+        c.changed(to: "wifi:en0")
+        XCTAssertEqual(n(), 0)
+    }
+
+    func testBackOnADifferentNetworkRestarts() {
+        let (c, n) = make()
+        c.changed(to: "wifi:en0")
+        c.changed(to: nil)
+        c.changed(to: "cellular:pdp_ip0")
+        XCTAssertEqual(n(), 1)
+    }
+
+    func testACallIsNotCutAndTheRestartWaitsForItsEnd() {
+        var inCall = true
+        let (c, n) = make(busy: { inCall })
+        c.changed(to: "wifi:en0")
+        c.changed(to: "cellular:pdp_ip0")
+        XCTAssertEqual(n(), 0)
+        c.callStateChanged()
+        XCTAssertEqual(n(), 0)       // still in the call
+        inCall = false
+        c.callStateChanged()
+        XCTAssertEqual(n(), 1)
+        c.callStateChanged()
+        XCTAssertEqual(n(), 1)       // only once
     }
 }
