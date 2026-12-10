@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the sip-client for Android in Podman and puts it where the app packages it:
 #   android/app/src/main/jniLibs/<abi>/libsip_client.so
-# Usage: native/build.sh [arm64-v8a|armeabi-v7a]     (STUN_REF=<commit> to build another version)
+# Usage: native/build.sh [arm64-v8a|armeabi-v7a|x86_64]     (STUN_REF=<commit> to build another version)
 set -eu
 ABI=${1:-arm64-v8a}
 cd "$(dirname "$0")"

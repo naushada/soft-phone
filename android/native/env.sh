@@ -5,6 +5,7 @@ export TOOLBIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 case "$ABI" in
   arm64-v8a)   export TRIPLE=aarch64-linux-android;      export HOST=aarch64-linux-android;   export SSLARCH=android-arm64 ;;
   armeabi-v7a) export TRIPLE=armv7a-linux-androideabi;   export HOST=arm-linux-androideabi;   export SSLARCH=android-arm ;;
+  x86_64)      export TRIPLE=x86_64-linux-android;       export HOST=x86_64-linux-android;    export SSLARCH=android-x86_64 ;;
   *) echo "unknown ABI $ABI" >&2; return 1 ;;
 esac
 export CC=$TOOLBIN/${TRIPLE}${API}-clang
