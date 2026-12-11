@@ -5,8 +5,8 @@ import Foundation
 enum ClientConfig {
     static let localSipPort = 5090
 
-    static func lua(_ s: AccountSettings, accountFile: String, resolvConf: String? = nil) -> String {
-        let transport = s.transport == .tcp ? "tcp" : "udp"
+    static func lua(_ s: AccountSettings, accountFile: String, resolvConf: String? = nil,
+                    localAddress: String? = nil) -> String {
         let name = s.effectiveDisplayName
         var out = "return {\n"
         out += "  from = \"sip:\(s.server)\",\n"
@@ -14,7 +14,9 @@ enum ClientConfig {
         out += "  account_file = \"\(accountFile)\",\n"
         if let resolvConf { out += "  resolv_conf = \"\(resolvConf)\",\n" }
         if !name.isEmpty { out += "  display_name = \"\(name)\",\n" }
-        out += "  local_url = \"sip:0.0.0.0:\(localSipPort);transport=\(transport)\",\n"
+        // bound to one address when it is known (see LocalAddress), else to all of them
+        let transport = s.transport == .tcp ? "tcp" : "udp"
+        out += "  local_url = \"sip:\(localAddress ?? "0.0.0.0"):\(localSipPort);transport=\(transport)\",\n"
         out += "  register_refresh_ms = \((Int(s.expirySeconds) ?? 300) * 1000),\n"
         out += "  stun_enabled = true,\n"
         out += "  stun_server = \"stun.l.google.com:19302\",\n"

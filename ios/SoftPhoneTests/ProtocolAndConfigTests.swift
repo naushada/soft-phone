@@ -42,4 +42,21 @@ final class ProtocolAndConfigTests: XCTestCase {
         XCTAssertTrue(ClientConfig.lua(s, accountFile: "/x/a.lua", resolvConf: "/x/resolv.conf")
             .contains("resolv_conf = \"/x/resolv.conf\""))
     }
+
+    func testTheClientIsBoundToOneAddressWhenItIsKnown() {
+        var a = AccountSettings(); a.transport = .udp
+        let lua = ClientConfig.lua(a, accountFile: "/tmp/a", localAddress: "192.168.1.20")
+        XCTAssertTrue(lua.contains("local_url = \"sip:192.168.1.20:5090;transport=udp\""))
+    }
+
+    func testTheWildcardIsOnlyTheFallbackAndTcpKeepsItsTransport() {
+        var a = AccountSettings(); a.transport = .tcp
+        let lua = ClientConfig.lua(a, accountFile: "/tmp/a")
+        XCTAssertTrue(lua.contains("local_url = \"sip:0.0.0.0:5090;transport=tcp\""))
+    }
+
+    func testLocalAddressTowardTheLoopbackIsTheLoopback() {
+        XCTAssertEqual(LocalAddress.toward(host: "127.0.0.1", port: "5080"), "127.0.0.1")
+        XCTAssertNil(LocalAddress.toward(host: "no-such-host.invalid", port: "5080"))
+    }
 }

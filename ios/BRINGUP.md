@@ -249,6 +249,22 @@ Also on the phone: the password fields got Show/Hide and a Done button above the
 - **App icon:** a white handset on green, made by `tools/make-icon.swift` (compile with `swiftc`; the
   interpreter crashed on it) into `ios/SoftPhone/Assets.xcassets`.
 
+## 13. "The SIP client did not start" on a mobile network
+
+The app suddenly could not register at all: the log said "phone: the SIP client did not start" and
+a relaunch did not help. Running with `TPORT_DEBUG=9 NTA_DEBUG=3 NUA_DEBUG=3` in the launch
+environment (`devicectl ... --environment-variables '{...}'`) showed Sofia-SIP walking every local
+address for a wildcard bind and failing on the second `192.0.0.6` with "Address already in use":
+on a mobile network (IPv4 over IPv6, 464XLAT) two interfaces report the same address.
+
+Fix: the app finds the one local address that reaches the server (`Sip/LocalAddress.swift`: a UDP
+socket is connected, nothing is sent, and its own address is read) and writes it into `local_url`
+with the transport. The wildcard remains only as a fallback. Leaving `local_url` out does not work:
+the library then binds every transport on the port and the WebSocket one collides with TCP.
+
+Also: the client is restarted when the phone changes network (`Sip/NetworkChange.swift`), never in
+the middle of a call, so its DNS servers and address are fresh.
+
 ## Next
 
 A call with real audio between the iPhone and another phone, then the invite-code enrolment.

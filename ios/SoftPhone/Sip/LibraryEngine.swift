@@ -90,7 +90,8 @@ final class LibraryEngine: SipEngine {
             try? FileManager.default.removeItem(at: accountFile)
             do {
                 try dnsServers().write(to: resolvFile, atomically: true, encoding: .utf8)
-                try ClientConfig.lua(settings, accountFile: accountFile.path, resolvConf: resolvFile.path)
+                try ClientConfig.lua(settings, accountFile: accountFile.path, resolvConf: resolvFile.path,
+                                     localAddress: LocalAddress.toward(host: settings.server, port: settings.port))
                     .write(to: configFile, atomically: true, encoding: .utf8)
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: configFile.path)
             } catch {
